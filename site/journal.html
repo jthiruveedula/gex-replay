@@ -127,8 +127,20 @@ main{flex:1;min-height:0;position:relative}
 .lc .more summary{cursor:pointer;font-size:11px}
 .lc .more p{margin:5px 0 0}
 .lc .seen{font-size:11px;color:var(--mute);margin-top:8px}
-@media (prefers-reduced-motion:no-preference){.lc .dg .px{stroke-dasharray:600;stroke-dashoffset:600;animation:draw 1.6s ease-out forwards}.lc:hover .dg .px{animation:draw 1.2s ease-out}}
-@keyframes draw{from{stroke-dashoffset:600}to{stroke-dashoffset:0}}
+.lc .dg .gl{font-size:10px;font-weight:700}
+.dg.play .cd{animation:cin .22s ease-out both;animation-delay:calc(var(--i)*110ms)}
+.dg.play .ar,.dg.play .mk{animation:cin .35s ease-out both;animation-delay:calc(var(--n)*110ms)}
+.dg.play .bb{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes cin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 2px;font-size:11px;color:var(--mute)}
+.leg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.leg .b{width:10px;height:10px;border-radius:50%;display:inline-block}
+.leg .b.p{background:color-mix(in srgb,var(--pos) 30%,transparent);border:1px solid var(--pos)}
+.leg .b.n{background:color-mix(in srgb,var(--neg) 30%,transparent);border:1px solid var(--neg)}
+.leg .c{width:6px;height:11px;display:inline-block;border-radius:1px}
+.leg .c.u{border:1px solid var(--up)}
+.leg .c.d{background:var(--down);border:1px solid var(--down)}
 .ex{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .ex button{font-family:var(--mono);font-size:10.5px;padding:2px 6px}
 table{border-collapse:collapse;width:100%;max-width:980px;font-size:12px}
@@ -679,60 +691,75 @@ function buildVault(){
 /* Concept diagrams: schematic, 240x100, colours from CSS tokens */
 const DG=(()=>{
   const v=n=>`var(--${n})`,M='var(--mute)';
-  const L=(y,c,lab,d)=>`<line x1="8" x2="232" y1="${y}" y2="${y}" stroke="${c}" stroke-width="1.3" ${d?'stroke-dasharray="4 3"':''} opacity=".85"/>`+(lab?`<text x="232" y="${y-3}" text-anchor="end" fill="${c}" class="dl">${lab}</text>`:'');
-  const P=(pts,c)=>`<polyline class="px" points="${pts}" fill="none" stroke="${c||'var(--text)'}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
-  const B=(x,y,r,c,o)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" fill-opacity="${o||.28}" stroke="${c}" stroke-width="1.2"/>`;
+  const L=(y,c,lab,d)=>`<line x1="8" x2="232" y1="${y}" y2="${y}" stroke="${c}" stroke-width="1.3" ${d?'stroke-dasharray="4 3"':''} opacity=".85"/>`+(lab?`<text x="212" y="${y-3}" text-anchor="end" fill="${c}" class="dl">${lab}</text>`:'');
+  const P=(pts,c)=>{const a=pts.trim().split(/\s+/).map(q=>q.split(',').map(Number));let o='';
+    for(let j=1;j<a.length;j++){const[x0,y0]=a[j-1],[x1,y1]=a[j],x=(x0+x1)/2,w=Math.max(3,Math.min(8,(x1-x0)*.6)),up=y1<y0,
+      col=c||(up?'var(--up)':'var(--down)'),top=Math.min(y0,y1),h=Math.max(1.4,Math.abs(y1-y0)),wk=1.5+(j*7)%4;
+      o+=`<g class="cd" style="--i:0"><line x1="${x}" x2="${x}" y1="${top-wk}" y2="${top+h+wk*.7}" stroke="${col}" stroke-width="1"/><rect x="${x-w/2}" y="${top}" width="${w}" height="${h}" fill="${col}" fill-opacity="${up?0:.85}" stroke="${col}" stroke-width="1.1" rx=".6"/></g>`;}
+    return o;};
+  const B=(x,y,r,c,o)=>`<circle class="bb" cx="${x}" cy="${y}" r="${r}" fill="${c}" fill-opacity="${o||.28}" stroke="${c}" stroke-width="1.2"/>`;
   const T=(x,y,s,c,a)=>`<text x="${x}" y="${y}" fill="${c||M}" class="dl" ${a?`text-anchor="${a}"`:''}>${s}</text>`;
   const A=(x1,y1,x2,y2,c)=>{const a=Math.atan2(y2-y1,x2-x1),h=6,p=(t)=>`${x2-h*Math.cos(a+t)},${y2-h*Math.sin(a+t)}`;
     return `<g class="ar"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="1.6"/><polygon points="${x2},${y2} ${p(.45)} ${p(-.45)}" fill="${c}"/></g>`;};
   const R=(x,y,w,h,c,o)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" fill-opacity="${o||.1}" rx="3"/>`;
-  const OK=(x,y)=>`<path d="M${x-4} ${y} l3 3 l6 -7" stroke="${v('ok')}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
-  const NO=(x,y)=>`<path d="M${x-4} ${y-4} l8 8 M${x+4} ${y-4} l-8 8" stroke="${v('alert')}" stroke-width="2" stroke-linecap="round"/>`;
+  const G=(x,y,r,sg)=>{const c=sg=='+'?v('pos'):v('neg');return B(x,y,r,c,.3)+`<text x="${x}" y="${y+3}" text-anchor="middle" fill="${c}" class="dl gl">${sg=='+'?'+':'−'}</text>`;};
+  const OK=(x,y)=>`<path class="mk" d="M${x-4} ${y} l3 3 l6 -7" stroke="${v('ok')}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  const NO=(x,y)=>`<path class="mk" d="M${x-4} ${y-4} l8 8 M${x+4} ${y-4} l-8 8" stroke="${v('alert')}" stroke-width="2" stroke-linecap="round"/>`;
   const S={
     gex:R(6,8,110,84,v('pos'),.07)+R(124,8,110,84,v('neg'),.07)+T(61,22,'+ GEX · brakes',v('pos'),'middle')+T(179,22,'− GEX · accelerator',v('neg'),'middle')
-      +P('14,60 24,52 34,62 44,54 54,61 64,53 74,60 84,54 94,59 108,56',v('pos'))+P('130,80 142,74 150,78 162,62 170,66 184,44 194,48 210,30 228,26',v('neg')),
+      +P('14,60 24,52 34,62 44,54 54,61 64,53 74,60 84,54 94,59 108,56',v('pos'))+P('130,80 142,74 150,78 162,62 170,66 184,44 194,48 210,30 228,26',v('neg'))+G(100,36,9,'+')+G(100,76,8,'+')+G(214,70,6,'-')+G(226,86,5,'-'),
     regime:L(30,v('pos'))+L(78,v('pos'))+P('12,54 30,34 46,70 64,36 82,74 100,40 116,56')+A(40,26,48,40,v('ok'))+A(76,84,84,70,v('ok'))+T(62,94,'+ fade edges',v('pos'),'middle')
-      +L(60,v('neg'),'',1)+P('128,74 146,66 160,70 176,52 196,40 216,22',v('neg'))+A(196,52,226,20,v('ok'))+T(186,94,'− follow',v('neg'),'middle'),
+      +L(60,v('neg'),'',1)+P('128,74 146,66 160,70 176,52 196,40 216,22',v('neg'))+A(196,52,226,20,v('ok'))+T(186,94,'− follow',v('neg'),'middle')+G(108,30,6,'+')+G(108,78,6,'+')+G(226,60,6,'-'),
     flip:R(8,8,224,44,v('pos'),.07)+R(8,52,224,40,v('neg'),.07)+L(52,v('king'),'flip',1)+T(14,20,'above: calm',v('pos'))+T(14,88,'below: fast',v('neg'))
-      +P('16,70 34,84 50,62 66,80 84,66 102,74 120,58 132,46 146,40 162,44 178,38 196,42 220,38')+OK(132,38),
-    walls:L(20,v('down'),'call wall')+L(82,v('neg'),'put wall')+P('12,52 30,26 46,46 62,24 80,60 100,78 118,56 136,80 156,48 176,24 196,40')+OK(62,14)+OK(100,92)+NO(150,10)+T(160,13,'stop beyond',v('alert')),
+      +P('16,70 34,84 50,62 66,80 84,66 102,74 120,58 132,46 146,40 162,44 178,38 196,42 220,38')+OK(132,38)+G(224,24,7,'+')+G(224,78,8,'-'),
+    walls:L(20,v('down'),'call wall')+L(82,v('neg'),'put wall')+P('12,52 30,26 46,46 62,24 80,60 100,78 118,56 136,80 156,48 176,24 196,40')+OK(62,14)+OK(100,92)+NO(110,10)+T(120,13,'stop beyond',v('alert'))+G(224,20,10,'+')+G(224,82,10,'-'),
     king:L(50,v('king'),'',1)+B(200,50,16,v('king'),.35)+T(200,54,'K',v('king'),'middle')+P('12,90 30,80 44,86 62,70 80,74 100,60 120,64 140,54 160,56 178,50')+A(120,86,176,58,v('king'))+P('14,12 32,20 46,16 62,30 84,26 104,38 126,36 150,46',M),
-    gatekeeper:L(24,v('king'))+B(214,24,14,v('king'),.35)+T(214,28,'K',v('king'),'middle')+L(56,v('neg'),'gate')+B(120,56,8,v('neg'))
+    gatekeeper:L(24,v('king'))+B(214,24,14,v('king'),.35)+T(214,28,'K',v('king'),'middle')+L(56,v('neg'),'gate')+G(120,56,8,'-')
       +P('12,88 30,80 46,70 62,62 76,64 90,60 104,63 118,58 132,62 146,60 158,46 174,34 196,26')+T(96,78,'stall',M,'middle')+T(160,72,'break',v('ok'),'middle')+OK(158,40),
-    airpocket:L(16,v('pos'),'node')+L(84,v('pos'),'node')+R(8,20,224,60,v('neg'),.08)+T(120,52,'empty · fast',v('neg'),'middle')+P('20,14 34,18 48,14 60,24 72,52 82,76 92,82 108,80 122,84 140,80')+A(74,30,86,72,v('alert')),
-    lifecycle:L(50,M,'',1)+B(40,50,6,v('pos'),.25)+B(110,50,13,v('pos'),.4)+B(190,50,9,M,.15)+T(40,82,'fresh',v('pos'),'middle')+T(110,82,'growing',v('pos'),'middle')+T(190,82,'spent',M,'middle')
+    airpocket:L(16,v('pos'),'node')+L(84,v('pos'),'node')+R(8,20,224,60,v('neg'),.08)+T(120,52,'empty · fast',v('neg'),'middle')+P('20,14 34,18 48,14 60,24 72,52 82,76 92,82 108,80 122,84 140,80')+A(74,30,86,72,v('alert'))+G(224,16,8,'+')+G(224,84,8,'+'),
+    lifecycle:L(50,M,'',1)+G(40,50,6,'+')+G(110,50,13,'+')+B(190,50,9,M,.15)+T(40,82,'fresh',v('pos'),'middle')+T(110,82,'growing',v('pos'),'middle')+T(190,82,'spent',M,'middle')
       +A(56,50,90,50,M)+A(132,50,174,50,M),
     taps:L(30,v('down'),'level')+P('12,80 30,34 46,64 70,32 90,62 112,32 132,56 152,31 170,50 186,26 200,14')
-      +T(30,24,'1',v('ok'),'middle')+T(70,24,'2',v('ok'),'middle')+T(112,24,'3',v('king'),'middle')+T(152,24,'4',v('alert'),'middle')+T(60,96,'1st–2nd touch best',M),
+      +T(30,24,'1',v('ok'),'middle')+T(70,24,'2',v('ok'),'middle')+T(112,24,'3',v('king'),'middle')+T(152,24,'4',v('alert'),'middle')+T(60,96,'1st–2nd touch best',M)+G(224,30,9,'+'),
     rolling:`<polyline points="8,30 60,30 60,42 112,42 112,56 164,56 164,70 232,70" fill="none" stroke="${v('down')}" stroke-width="1.5" stroke-dasharray="4 3"/>`+T(14,24,'call wall rolls down',v('down'))
       +P('12,40 30,36 50,48 64,46 84,56 104,52 124,64 146,62 168,78 190,76 214,88')+A(150,90,214,96,v('ok')),
-    sign:L(50,M)+B(60,50,10,v('pos'),.35)+T(60,54,'+',v('pos'),'middle')+B(176,50,10,v('neg'),.35)+T(176,54,'−',v('neg'),'middle')+A(80,50,152,50,M)
+    sign:L(50,M)+G(60,50,10,'+')+G(176,50,10,'-')+A(80,50,152,50,M)
       +P('16,80 30,60 40,54 50,70 62,84',v('pos'))+P('140,80 156,60 170,48 184,30 200,18',v('neg'))+T(40,94,'floor',v('pos'),'middle')+T(184,94,'slices through',v('neg'),'middle'),
-    pdhpdl:L(46,M,'PDH',1)+P('12,80 32,70 52,56 72,50 90,34 106,28 122,40 136,46 150,40 170,26 196,16 222,10')+OK(136,56)+T(136,72,'retest holds',v('ok'),'middle'),
+    pdhpdl:L(46,M,'PDH',1)+P('12,80 32,70 52,56 72,50 90,34 106,28 122,40 136,46 150,40 170,26 196,16 222,10')+OK(136,56)+T(136,72,'retest holds',v('ok'),'middle')+G(224,46,6,'+'),
     orb:R(8,30,66,40,v('king'),.12)+T(41,82,'first 15m',v('king'),'middle')+P('12,50 22,36 32,62 44,40 56,66 70,46 84,34 102,24 126,22 150,14')+A(80,32,140,14,v('ok'))+L(30,v('king'),'',1),
-    midpoint:L(14,v('pos'),'level')+L(86,v('pos'),'level')+R(8,36,224,28,v('alert'),.12)+T(120,54,'middle · no trade',v('alert'),'middle')+B(60,14,4,v('ok'),.9)+B(180,86,4,v('ok'),.9)+T(60,30,'act here',v('ok'),'middle')+T(180,78,'or here',v('ok'),'middle'),
+    midpoint:L(14,v('pos'),'level')+L(86,v('pos'),'level')+R(8,36,224,28,v('alert'),.12)+T(120,54,'middle · no trade',v('alert'),'middle')+B(60,14,4,v('ok'),.9)+B(180,86,4,v('ok'),.9)+T(60,30,'act here',v('ok'),'middle')+T(150,78,'or here',v('ok'),'middle')+G(224,14,7,'+')+G(224,86,7,'+'),
     charm:`<line x1="150" x2="150" y1="8" y2="92" stroke="${M}" stroke-dasharray="3 3"/>`+T(154,18,'15:00',M)+L(62,v('king'),'',1)+B(212,62,13,v('king'),.35)
       +P('12,36 30,46 46,30 62,44 80,32 98,46 116,34 134,42 150,40 168,48 186,56 200,62'),
     aplus:`<line x1="8" x2="160" y1="66" y2="66" stroke="${v('pos')}" stroke-width="1.3"/>`+T(14,62,'level',v('pos'))+P('12,24 34,40 54,46 72,58 86,66 98,58 116,44 140,34 160,28',M)+A(86,84,100,70,v('ok'))
       +`<g>${[['Level',172,22],['Regime',172,46],['Trigger',172,70]].map(([s,x,y])=>`<rect x="${x}" y="${y-11}" width="58" height="16" rx="8" fill="var(--ok)" fill-opacity=".14" stroke="var(--ok)" stroke-width=".8"/>`+T(x+29,y,'✓ '+s,v('ok'),'middle')).join('')}</g>`,
   };
-  return id=>S[id]?`<svg class="dg" viewBox="0 0 240 100" role="img" aria-label="diagram">${S[id]}</svg>`:'';
+  return id=>{if(!S[id])return '';let k=0;const b=S[id].replace(/--i:0/g,()=>'--i:'+(k++));return `<svg class="dg" style="--n:${k}" viewBox="0 0 240 100" role="img" aria-label="diagram">${b}</svg>`;};
 })();
 function renderPath(){
   const learned=new Set(store.get('bf2.learned',[])),cons=DATA.concepts||[];
   const ex={};Object.entries(DATA.days).forEach(([day,d])=>(d.callouts||[]).forEach(c=>(ex[c.concept]=ex[c.concept]||[]).push({day,c})));
   const lv={};cons.forEach(c=>(lv[+c.level||1]=lv[+c.level||1]||[]).push(c));
   const ACT={1:'Act I · What dealers do',2:'Act II · Levels that matter',3:'Act III · Reading structure',4:'Act IV · Dynamics',5:'Act V · Edge and timing'};
-  $('pathPage').innerHTML=`<h2>Learning path</h2><div class="mut" id="pg"></div>`+Object.keys(lv).sort().map(L=>`<div class="act">${esc(ACT[L]||'Act '+L)}</div><div class="cards">`+lv[L].map(c=>{
+  $('pathPage').innerHTML=`<h2>Learning path</h2><div class="mut" id="pg"></div><div class="leg"><span><i class="b p"></i>+GEX bubble · pins, slows price</span><span><i class="b n"></i>−GEX bubble · speeds price up</span><span>size = gamma size</span><span><i class="c u"></i>up candle <i class="c d"></i>down candle</span></div>`+Object.keys(lv).sort().map(L=>`<div class="act">${esc(ACT[L]||'Act '+L)}</div><div class="cards">`+lv[L].map(c=>{
     const list=(ex[c.id]||[]).sort((a,b)=>a.c.t-b.c.t);
     return `<div class="lc" id="lc-${esc(c.id)}" style="--c:${esc(c.color||'#8a90a2')}"><h3><span>${esc(c.title)}</span><label><input type="checkbox" data-id="${esc(c.id)}" ${learned.has(c.id)?'checked':''}> learned</label></h3>
       ${DG(c.id)}<div class="rule">${esc(c.rule)}</div>
       <details class="more"><summary>Read more</summary><p><b style="color:${POS}">Picture</b>${esc(c.simple)}</p><p><b style="color:${ALERT}">Watch out</b>${esc(c.avoid)}</p></details>
       <div class="seen">${list.length?'▶ Watch it live · '+list.length+'x':'Not seen yet'}</div>
       <div class="ex">${list.slice(0,4).map((e,i)=>`<button data-c="${esc(c.id)}" data-i="${i}">${e.day.slice(5)} ${fmtT(e.c.t)}</button>`).join('')}</div></div>`;}).join('')+'</div>').join('');
+  animDG();
   const prog=()=>{$('pg').textContent=`${cons.filter(c=>learned.has(c.id)).length} of ${cons.length} concepts learned`;};prog();
   $('pathPage').querySelectorAll('.ex button').forEach(b=>b.onclick=()=>{const l=(ex[b.dataset.c]||[]).sort((a,b)=>a.c.t-b.c.t)[+b.dataset.i];view('replay');if(KEY!==l.day)loadDay(l.day);jump(l.c);});
   $('pathPage').querySelectorAll('input[type=checkbox]').forEach(i=>i.onchange=()=>{i.checked?learned.add(i.dataset.id):learned.delete(i.dataset.id);store.set('bf2.learned',[...learned]);prog();});
+}
+let dgIO=null;
+function animDG(){
+  if(REDUCED||!('IntersectionObserver' in window))return;
+  if(dgIO)dgIO.disconnect();
+  const play=svg=>{svg.classList.remove('play');void svg.getBoundingClientRect();svg.classList.add('play');};
+  dgIO=new IntersectionObserver(es=>es.forEach(e=>{const s=e.target;clearInterval(s._t);
+    if(e.isIntersecting){play(s);s._t=setInterval(()=>play(s),(+s.style.getPropertyValue('--n')||10)*110+3200);}}),{threshold:.4});
+  document.querySelectorAll('#pathPage .dg').forEach(s=>{dgIO.observe(s);s.parentElement.addEventListener('mouseenter',()=>play(s));});
 }
 function openPath(id){view('path');const el=$('lc-'+id);if(el){el.scrollIntoView({block:'center',behavior:REDUCED?'auto':'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');}}
 
