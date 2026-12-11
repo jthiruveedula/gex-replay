@@ -1,0 +1,8 @@
+.pytest_cache/
+__pycache__/
+*.pyc
+.DS_Store
+# rebuilt by scripts/build_db.py
+data/*.sqlite
+data/*.sqlite-*
+.env

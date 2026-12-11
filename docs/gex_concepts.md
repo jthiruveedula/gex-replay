@@ -1,0 +1,21 @@
+# GEX concept glossary (condensed from skylit.ai/learn; paraphrased)
+
+- GEX: dealer gamma by strike. Sign at spot sets behavior.
+- +GEX (long gamma): dealers buy dips / sell rips -> mean reversion, pins, chop. Fade extremes, tight targets.
+- -GEX (short gamma): dealers sell dips / buy rips -> acceleration, overshoot. Follow momentum, wider targets, smaller size.
+- Size beats color: a big + node outweighs a small - node nearby.
+- Gamma flip (polarity level): where net GEX changes sign. Falling below = "rug pull" risk; reclaiming = "slingshot".
+- King node: largest |GEX| strike, magnet into close. Trade around it, not through it.
+- Floor / ceiling: largest node below / above spot. Call wall ~ ceiling, put wall ~ floor.
+- Gatekeeper: node between spot and king. Holds = stall, breaks = path opens.
+- Air pocket: weak exposure zone between nodes. Price travels fast; it is a path, not a target.
+- Node lifecycle: fresh -> tested -> delivered -> decaying. Growing nodes = intent, shrinking = hedge unwind.
+- Taps: 1st touch strongest, 2nd weaker, 3rd+ likely spent (avoid fading).
+- Rolling walls: walls stepping up (or down) through the day = trend; never fade a rolling wall, trail behind it.
+- Day types: Range (+GEX, fade edges), Trend (-GEX + rolling walls, follow), Whipsaw (-GEX conflicting, fade only extremes or sit out), No-structure (don't trade).
+- Charm: time decay of delta; afternoon drift toward big ATM nodes, strongest after ~15:00 on 0DTE.
+- Vanna: delta vs IV; vol crush gives a bid, vol spike gives selling.
+- A+ setup: (1) chart location, (2) fresh high-magnitude node there, (3) >= 3:1 R:R at the direct tap. Missing one = B.
+- Avoid: midpoints between nodes, 3rd+ taps, R:R < 3, fading -GEX trends, chasing first snap off a -GEX low, no structure.
+- Rug setup: + node above rejects, - gamma below accelerates down. Reverse rug: mirror bullish.
+- Beach ball: overshoot through node then stall = reversion, not breakout.

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPY Replay Lab · 3m · GEX</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root{
+    --bg:#000; --panel:#0c0c0e; --chip:#18181b; --line:#1f1f23; --text:#e4e4e7; --mute:#71717a;
+    --up:#22d3ee; --down:#a855f7; --pos:#22d3ee; --neg:#d946ef; --gold:#facc15;
+    --wall:#c084fc; --flip:#f59e0b; --pdh:#4ade80; --pdl:#f87171; --dp:#d4d4d8;
+    --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:12px/1.4 var(--mono)}
+  .app{display:grid;grid-template-columns:1fr 240px;grid-template-rows:auto 1fr;height:100vh}
+  header{grid-column:1/3;display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+  .sym{font-weight:700;font-size:14px;margin-right:4px}
+  #px{font-weight:700;font-size:14px;margin-right:8px}
+  select,button{background:var(--chip);color:var(--text);border:1px solid #27272a;border-radius:6px;padding:4px 8px;font:11px var(--mono);cursor:pointer}
+  button:hover,select:hover{border-color:#3f3f46}
+  button.on{background:#27272a;color:#fff}
+  header button:not(.on){color:var(--mute)}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
+  #chartWrap{position:relative;min-height:0}
+  #chart{position:absolute;inset:0}
+  #overlay{position:absolute;inset:0;pointer-events:none}
+  #info{position:absolute;left:10px;top:8px;z-index:3;pointer-events:none;font-size:11px;line-height:1.6}
+  #info .k{color:var(--mute)} #info b{font-weight:500}
+  .pill{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:4px;
+        background:rgba(24,24,27,.92);border:1px solid #27272a;border-radius:14px;padding:6px 10px;backdrop-filter:blur(6px)}
+  .pill button{border:0;background:transparent;padding:5px 8px;border-radius:8px;color:var(--text)}
+  .pill button.sel{background:#3f3f46;color:#fff}
+  .pill .ctr{text-align:center;font-size:11px;padding:0 10px;line-height:1.25}
+  .pill .ctr small{display:block;color:var(--mute);font-size:9.5px}
+  #scrub{position:absolute;left:0;right:70px;bottom:0;z-index:4;margin:0;height:4px;accent-color:var(--down);opacity:.55}
+  aside{grid-column:2;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+  .ah{display:flex;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line);color:#a1a1aa}
+  #heat{flex:1;overflow:auto;min-height:0}
+  .row{display:grid;grid-template-columns:58px 1fr;height:22px;border-bottom:1px solid #111}
+  .row .s{display:flex;align-items:center;justify-content:center;color:#a1a1aa}
+  .row .v{display:flex;align-items:center;justify-content:center;font-weight:600;font-size:11px}
+  .row.spot .s{color:#fff;font-weight:700;outline:1px solid var(--gold);outline-offset:-2px}
+  .row .chg{font-size:9px;margin-left:4px}
+  .empty{color:var(--mute);padding:14px;font-size:11px}
+  #log{height:34%;overflow:auto;border-top:1px solid var(--line);padding:4px}
+  .ev{display:grid;grid-template-columns:40px 1fr;gap:4px;padding:3px 4px;border-radius:4px;cursor:pointer;font-size:10.5px}
+  .ev:hover{background:#18181b}
+  .ev time{color:var(--mute)}
+  .tag{font-size:9px;font-weight:700;padding:0 4px;border-radius:3px;margin-right:4px}
+  #stats{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px;border-top:1px solid var(--line)}
+  .st{background:var(--chip);border-radius:5px;padding:4px 6px}
+  .st i{display:block;font-style:normal;color:var(--mute);font-size:9.5px}
+  .st b{font-size:12px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="sym">SPY</span><span id="px"></span>
+    <select id="day"></select>
+    <span style="color:var(--mute);margin:0 4px">3m</span>
+    <span id="toggles" style="display:contents"></span>
+  </header>
+  <div id="chartWrap">
+    <div id="chart"></div><canvas id="overlay"></canvas>
+    <div id="info"></div>
+    <div class="pill">
+      <button id="play">▶</button><button id="back">⟨</button><button id="fwd">⟩</button>
+      <div class="ctr"><span id="ctr">0/0</span><small id="clock"></small></div>
+      <span id="speeds"></span>
+    </div>
+    <input type="range" id="scrub" min="0" value="0">
+  </div>
+  <aside>
+    <div class="ah"><span>SPY GEX Heatmap</span><span id="hday"></span></div>
+    <div id="heat"></div>
+    <div id="stats"></div>
+    <div id="log"></div>
+  </aside>
+</div>
+<script>
+const LW = LightweightCharts;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmtT = s => new Date(s*1000).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hour12:false});
+const fmtG = g => { const a=Math.abs(g), s=g<0?'-':''; return a>=1e9?s+(a/1e9).toFixed(2)+'B':a>=1e6?s+(a/1e6).toFixed(1)+'M':s+(a/1e3).toFixed(1)+'K'; };
+const rgba=(hex,a)=>{const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`;};
+
+const TOGGLES = [
+  ['gex','GEX: Bubbles',css('--gold'),true],['walls','Walls',css('--wall'),true],['flip','GEX Flip',css('--flip'),true],
+  ['pd','PDH/PDL',css('--pdl'),true],['react','PD reactions',css('--pdh'),true],['heat','Heat shifts',css('--gold'),true],
+  ['sig','Entries/Exits','#ffffff',true],['vwap','VWAP','#e879f9',false],['ema','EMA 9/21','#93c5fd',false],
+  ['dp','Dark Pool',css('--dp'),true],['vol','Volume',css('--up'),true],['ext','Extended',css('--mute'),false],
+];
+const on = Object.fromEntries(TOGGLES.map(t=>[t[0],t[3]]));
+let DATA, D, bars=[], idx=0, timer=null, speed=8;
+
+const chart = LW.createChart(document.getElementById('chart'), {
+  autoSize:true,
+  layout:{background:{type:'solid',color:'#000'},textColor:'#a1a1aa',fontFamily:css('--mono'),fontSize:11},
+  grid:{vertLines:{visible:false},horzLines:{visible:false}},
+  rightPriceScale:{borderColor:'#1f1f23',scaleMargins:{top:.08,bottom:.16}},
+  timeScale:{borderColor:'#1f1f23',timeVisible:true,secondsVisible:false,rightOffset:20,barSpacing:7},
+  crosshair:{mode:LW.CrosshairMode.Normal,vertLine:{color:'#52525b',style:2,labelBackgroundColor:'#27272a'},horzLine:{color:'#52525b',style:2,labelBackgroundColor:'#27272a'}},
+});
+// bar times shifted to ET wall-clock so the axis reads market time
+const tz = s => { const d=new Date(s*1000); return s+(new Date(d.toLocaleString('en-US',{timeZone:'America/New_York'}))-new Date(d.toLocaleString('en-US',{timeZone:'UTC'})))/1000; };
+const hhmm = t => { const d=new Date(t*1000); const h=d.getUTCHours(), m=String(d.getUTCMinutes()).padStart(2,'0'); return `${(h%12)||12}:${m} ${h<12?'AM':'PM'}`; };
+chart.applyOptions({localization:{timeFormatter:hhmm}});
+chart.timeScale().applyOptions({tickMarkFormatter:hhmm});
+
+const candles = chart.addCandlestickSeries({
+  upColor:css('--up'), borderUpColor:css('--up'), wickUpColor:css('--up'),
+  downColor:css('--down'), borderDownColor:css('--down'), wickDownColor:css('--down'),
+  priceLineColor:'#a1a1aa', priceLineStyle:2,
+});
+const vol = chart.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
+chart.priceScale('vol').applyOptions({scaleMargins:{top:.84,bottom:0}});
+const line=(color,style=0,w=1)=>chart.addLineSeries({color,lineWidth:w,lineStyle:style,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false});
+const sCall=line(css('--wall'),0,2), sPut=line(css('--pdl'),0,2), sFlip=line(css('--flip'),0,2);
+[sCall,sPut,sFlip].forEach(s=>s.applyOptions({lineType:1}));
+const sVwap=line('#e879f9',0,1), sE9=line('#93c5fd',0,1), sE21=line('#6366f1',0,1);
+let priceLines=[];
+
+const tg=document.getElementById('toggles');
+TOGGLES.forEach(([k,label,color])=>{
+  const b=document.createElement('button'); b.innerHTML=`<span class="dot" style="background:${color}"></span>${label}`;
+  b.className=on[k]?'on':''; b.onclick=()=>{on[k]=!on[k]; b.className=on[k]?'on':''; k==='ext'?loadDay(D.key,true):render();};
+  tg.appendChild(b);
+});
+const sp=document.getElementById('speeds');
+[1,2,4,8,16].forEach(v=>{const b=document.createElement('button'); b.textContent=v+'x'; b.className=v===speed?'sel':'';
+  b.onclick=()=>{speed=v; [...sp.children].forEach(c=>c.className=c===b?'sel':''); if(timer){stop();play();}}; sp.appendChild(b);});
+
+fetch('data.json').then(r=>r.json()).then(j=>{
+  DATA=j; const sel=document.getElementById('day');
+  Object.keys(j.days).forEach(d=>{const o=document.createElement('option');o.value=o.textContent=d;sel.appendChild(o)});
+  sel.value=Object.keys(j.days).at(-1); sel.onchange=()=>loadDay(sel.value);
+  loadDay(sel.value);
+});
+
+function isRTH(t){const m=((tz(t)%86400)+86400)%86400/60; return m>=570 && m<960;}
+function loadDay(key, keep){
+  const d=DATA.days[key]; D={key,...d};
+  bars=d.bars.filter(b=>on.ext||isRTH(b[0])).map(b=>({time:tz(b[0]),raw:b[0],open:b[1],high:b[2],low:b[3],close:b[4],value:b[5]}));
+  let pv=0,cv=0,e9=null,e21=null;
+  bars.forEach(b=>{const tp=(b.high+b.low+b.close)/3; pv+=tp*(b.value||1); cv+=b.value||1; b.vwap=pv/cv;
+    e9=e9==null?b.close:b.close*.2+e9*.8; e21=e21==null?b.close:b.close*(2/22)+e21*(20/22); b.e9=e9; b.e21=e21;});
+  const g=d.gex; let gi=0;
+  bars.forEach(b=>{const end=b.raw+180; while(gi+1<g.length&&g[gi+1][0]<=end) gi++; b.g=(g.length&&g[gi][0]<=end)?g[gi]:null;});
+  D.gmax=Math.max(1,...g.flatMap(s=>s[5].map(v=>Math.abs(v[1]))));
+  document.getElementById('scrub').max=bars.length-1;
+  document.getElementById('hday').textContent=new Date(key+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric'}).toUpperCase();
+  idx = keep ? Math.min(idx,bars.length-1) : bars.length-1;
+  render(true);
+}
+
+function render(fit){
+  const vis=bars.slice(0,idx+1);
+  candles.setData(vis.map(({time,open,high,low,close})=>({time,open,high,low,close})));
+  vol.setData(on.vol?vis.map(b=>({time:b.time,value:b.value,color:rgba(b.close>=b.open?css('--up'):css('--down'),.45)})):[]);
+  const ser=(s,f,ok)=>s.setData(ok?vis.filter(b=>f(b)!=null).map(b=>({time:b.time,value:f(b)})):[]);
+  ser(sCall,b=>b.g&&b.g[2],on.walls); ser(sPut,b=>b.g&&b.g[3],on.walls); ser(sFlip,b=>b.g&&b.g[4],on.flip);
+  ser(sVwap,b=>b.vwap,on.vwap); ser(sE9,b=>b.e9,on.ema); ser(sE21,b=>b.e21,on.ema);
+
+  priceLines.forEach(p=>candles.removePriceLine(p)); priceLines=[];
+  const pl=o=>priceLines.push(candles.createPriceLine({lineWidth:1,axisLabelVisible:true,...o}));
+  const L=D.levels||{}, last=vis.at(-1);
+  if(on.pd){ L.pdh&&pl({price:L.pdh,color:css('--pdh'),lineStyle:3,title:'PDH'}); L.pdl&&pl({price:L.pdl,color:css('--pdl'),lineStyle:3,title:'PDL'}); L.pdc&&pl({price:L.pdc,color:'#71717a',lineStyle:3,title:'PDC'}); }
+  if(last&&last.g){ const cw=last.g[2], pw=last.g[3], fl=last.g[4];
+    if(on.walls){ cw&&pl({price:cw,color:css('--wall'),lineStyle:0,title:'Call Wall'}); pw&&pw!==cw&&pl({price:pw,color:css('--pdl'),lineStyle:0,title:'Put Wall'}); }
+    if(on.flip&&fl) pl({price:fl,color:css('--flip'),lineStyle:0,title:'GEX Flip'}); }
+  if(on.dp&&vis.length){ const lo=Math.min(...vis.map(b=>b.low))-6, hi=Math.max(...vis.map(b=>b.high))+6;
+    (DATA.darkpool||[]).filter(([p])=>p>lo&&p<hi).forEach(([p,n])=>pl({price:p,color:css('--dp'),lineStyle:1,title:'DP $'+fmtG(n).replace('-','')})); }
+
+  const tMax=last?last.raw:0, toT=s=>tz(s-(s%180)), mk=[];
+  if(on.sig) D.signals.filter(s=>s[0]<=tMax).forEach(([t,k,side,p,why,pnl])=>{const lg=side==='LONG';
+    mk.push(k==='ENTRY'?{time:toT(t),position:lg?'belowBar':'aboveBar',shape:lg?'arrowUp':'arrowDown',color:lg?'#4ade80':'#f87171',text:(lg?'Long ':'Short ')+p.toFixed(2)}
+                       :{time:toT(t),position:lg?'aboveBar':'belowBar',shape:'square',color:pnl>=0?'#4ade80':'#f87171',text:'Exit '+(pnl>=0?'+':'')+pnl});});
+  if(on.react) D.reactions.filter(r=>r[0]<=tMax).forEach(([t,n,p,r])=>
+    mk.push({time:toT(t),position:/DOWN|REJECT/.test(r)?'aboveBar':'belowBar',shape:'circle',color:n==='PDH'?css('--pdh'):css('--pdl'),text:n+' '+r.replace('_',' ').toLowerCase()}));
+  if(on.heat){ const seen=new Set();
+    D.changes.filter(c=>c[0]<=tMax&&/WALL|FLIP/.test(c[1])).forEach(([t,k,s,o,n])=>{const key=toT(t)+k; if(seen.has(key))return; seen.add(key);
+      mk.push({time:toT(t),position:'aboveBar',shape:'circle',color:css('--gold'),text:`${k.replace('_',' ').toLowerCase()} ${o}→${n}`});}); }
+  mk.sort((a,b)=>a.time-b.time); candles.setMarkers(mk);
+  if(fit) chart.timeScale().fitContent();
+  updateUI(vis); drawOverlay();
+}
+
+// GEX bubbles: one dot per bar per top-5 strike (bubble rows). DPR-scaled canvas for HD.
+const cv=document.getElementById('overlay'), ctx=cv.getContext('2d');
+function drawOverlay(){
+  const r=cv.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  if(cv.width!==Math.round(r.width*dpr)||cv.height!==Math.round(r.height*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,r.width,r.height);
+  if(!on.gex||!bars.length) return;
+  const ts=chart.timeScale(), sp=Math.max(2,ts.options().barSpacing);
+  const pos=css('--pos'), neg=css('--neg'), gold=css('--gold');
+  for(let i=0;i<=idx;i++){ const b=bars[i]; if(!b.g) continue; const x=ts.timeToCoordinate(b.time); if(x==null||x<0||x>r.width) continue;
+    b.g[5].forEach(([s,g])=>{ const y=candles.priceToCoordinate(s); if(y==null) return; const m=Math.abs(g)/D.gmax;
+      ctx.fillStyle = m>.6 ? rgba(gold,.55+.45*m) : rgba(g>=0?pos:neg,.25+.75*m);
+      const rad=Math.min(sp*.45, .8+2.4*Math.sqrt(m)); ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.fill(); }); }
+}
+chart.timeScale().subscribeVisibleLogicalRangeChange(()=>requestAnimationFrame(drawOverlay));
+new ResizeObserver(()=>requestAnimationFrame(drawOverlay)).observe(document.getElementById('chartWrap'));
+chart.subscribeCrosshairMove(p=>{const b=p.time&&bars.find(x=>x.time===p.time); showInfo(b||bars[idx]);});
+
+function showInfo(b){ if(!b) return; const c=b.close>=b.open?'var(--up)':'var(--down)';
+  let h=`<b>SPY</b> <span class="k">O</span> <b>${b.open.toFixed(2)}</b> <span class="k">H</span> <b>${b.high.toFixed(2)}</b> <span class="k">L</span> <b>${b.low.toFixed(2)}</b> <span class="k">C</span> <b style="color:${c}">${b.close.toFixed(2)}</b> <span class="k">V</span> <b>${((b.value||0)/1e3).toFixed(1)}K</b>`;
+  if(b.g) h+=`<br><span class="k">GEX:</span> `+[...b.g[5]].sort((a,z)=>Math.abs(z[1])-Math.abs(a[1])).map(([s,g])=>`<span class="k">${s.toFixed(2)}</span> <b style="color:${g<0?'var(--neg)':'var(--pos)'}">${fmtG(g)}</b>`).join(' ');
+  document.getElementById('info').innerHTML=h; }
+
+// heat-map ladder: latest known GEX per strike up to playhead; ▲▼ = change in last 15 min
+function drawHeat(last){
+  const el=document.getElementById('heat');
+  if(!last||!D.gex.length){el.innerHTML='<div class="empty">No GEX captured for this day yet.</div>';return;}
+  const tMax=last.raw+180, known={}, recent={};
+  D.gex.forEach(s=>{ if(s[0]<=tMax) s[5].forEach(([k,g])=>known[k]=g); });
+  D.changes.forEach(c=>{ if(c[0]<=tMax&&c[0]>tMax-900&&c[2]!=null) recent[c[2]]=c[1]; });
+  const spot=Math.round(last.close), rows=[];
+  for(let k=spot+20;k>=spot-20;k--){ const g=known[k]; const m=g==null?0:Math.min(1,Math.abs(g)/D.gmax);
+    const bg=g==null?'transparent':rgba(g>=0?css('--pos'):css('--neg'),.12+.88*m), fg=m>.55?'#000':'#fff', ch=recent[k];
+    const dn=ch&&/FADE|DROP/.test(ch), arrow=ch?`<span class="chg" style="color:${dn?'#f87171':'#4ade80'}">${dn?'▼':'▲'}</span>`:'';
+    rows.push(`<div class="row${k===spot?' spot':''}"><div class="s">${k}</div><div class="v" style="background:${bg};color:${fg}">${g==null?'':fmtG(g)}${arrow}</div></div>`); }
+  el.innerHTML=rows.join('');
+}
+
+function updateUI(vis){
+  const last=vis.at(-1); showInfo(last); drawHeat(last);
+  document.getElementById('scrub').value=idx;
+  document.getElementById('ctr').textContent=`${idx+1}/${bars.length}`;
+  document.getElementById('clock').textContent=last?`${D.key} · ${fmtT(last.raw)} ET`:'';
+  if(last){ const o=bars[0].open, ch=(last.close-o)/o*100; document.getElementById('px').innerHTML=`$${last.close.toFixed(2)} <span style="color:${ch>=0?'#4ade80':'#f87171'};font-weight:500">${ch>=0?'+':''}${ch.toFixed(2)}%</span>`; }
+  const tMax=last?last.raw:0, ex=D.signals.filter(s=>s[0]<=tMax&&s[1]==='EXIT');
+  const pnl=ex.reduce((a,s)=>a+s[5],0), wins=ex.filter(s=>s[5]>0).length;
+  document.getElementById('stats').innerHTML=[['Trades',ex.length],['Win',ex.length?Math.round(wins/ex.length*100)+'%':'–'],['P&L pts',(pnl>=0?'+':'')+pnl.toFixed(2)]]
+    .map(([i,b])=>`<div class="st"><i>${i}</i><b>${b}</b></div>`).join('');
+  const ev=[...D.signals.filter(s=>s[0]<=tMax).map(s=>[s[0],s[1]==='ENTRY'?(s[2]==='LONG'?'#4ade80':'#f87171'):'#c084fc',s[1]==='ENTRY'?s[2]:'EXIT',`${s[3].toFixed(2)} ${s[4]}${s[5]!=null?` ${s[5]>=0?'+':''}${s[5]}`:''}`]),
+    ...D.reactions.filter(r=>r[0]<=tMax).map(r=>[r[0],r[1]==='PDH'?css('--pdh'):css('--pdl'),r[1],`${r[3].replace('_',' ').toLowerCase()} @ ${r[2].toFixed(2)}`]),
+    ...D.changes.filter(c=>c[0]<=tMax&&/WALL|FLIP|SIGN/.test(c[1])).map(c=>[c[0],css('--gold'),c[1].replace('_',' '),c[1]==='SIGN_FLIP'?`${c[2]} ${fmtG(c[3])}→${fmtG(c[4])}`:`${c[3]}→${c[4]}`])]
+    .sort((a,b)=>b[0]-a[0]).slice(0,300);
+  document.getElementById('log').innerHTML=ev.map(([t,c,tag,txt])=>`<div class="ev" data-t="${t}"><time>${fmtT(t)}</time><div><span class="tag" style="background:${c}26;color:${c}">${tag}</span>${txt}</div></div>`).join('')
+    ||'<div class="ev" style="color:var(--mute)">No events yet · rule-based examples, not advice</div>';
+}
+document.getElementById('log').onclick=e=>{const el=e.target.closest('.ev'); if(!el||!el.dataset.t)return; const i=bars.findIndex(b=>b.raw+180>+el.dataset.t); if(i>=0){idx=i;render();}};
+
+const playBtn=document.getElementById('play');
+function stop(){clearInterval(timer);timer=null;playBtn.textContent='▶';}
+function play(){ if(idx>=bars.length-1){idx=0;render(true);} playBtn.textContent='❚❚';
+  // 1x = one 3m bar per 2s; 8x = 4 bars per second
+  timer=setInterval(()=>{ if(idx>=bars.length-1) return stop(); idx++; render(); },2000/speed); }
+playBtn.onclick=()=>timer?stop():play();
+document.getElementById('scrub').oninput=e=>{idx=+e.target.value;render();};
+document.getElementById('back').onclick=()=>{idx=Math.max(0,idx-1);render();};
+document.getElementById('fwd').onclick=()=>{idx=Math.min(bars.length-1,idx+1);render();};
+addEventListener('keydown',e=>{ if(e.target.tagName==='SELECT')return;
+  if(e.code==='Space'){e.preventDefault();playBtn.click();}
+  if(e.code==='ArrowLeft')document.getElementById('back').click();
+  if(e.code==='ArrowRight')document.getElementById('fwd').click(); });
+</script>
+</body>
+</html>
