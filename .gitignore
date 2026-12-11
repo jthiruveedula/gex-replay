@@ -6,3 +6,5 @@ __pycache__/
 data/*.sqlite
 data/*.sqlite-*
 .env
+data/
+site/*.json

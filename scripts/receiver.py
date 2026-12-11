@@ -1,5 +1,6 @@
 """Localhost receiver: browser page POSTs captured API responses here; saved to data/raw/."""
 import hashlib, json, re
+from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -19,7 +20,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         url, text = body["url"], body["text"]
-        name = re.sub(r"[^A-Za-z0-9=&._-]+", "_", url.split("api.example.com/")[-1])[:150]
+        name = re.sub(r"[^A-Za-z0-9=&._-]+", "_", (lambda u: u.path.lstrip("/") + ("?" + u.query if u.query else ""))(urlsplit(url)))[:150]
         name += "_" + hashlib.md5(url.encode()).hexdigest()[:6] + ".json"
         (RAW / name).write_text(text)
         self.send_response(200); self._cors(); self.end_headers(); self.wfile.write(name.encode())

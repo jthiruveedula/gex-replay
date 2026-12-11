@@ -2,6 +2,8 @@
 
 The data source has no picker for older dates, so GEX history grows one day at a time. Run this after each close, at 16:05 ET or later.
 
+Setup once: copy `.env.example` to `.env` and set `DATA_API_BASE`. Market data stays local; `data/` and `site/*.json` are gitignored.
+
 1. Start the receiver with `python3 scripts/receiver.py`. It listens on 127.0.0.1:8765.
 2. Open your data source on the default layout, already signed in. Let the GEX heatmap and replay load for today. The page's capture hook (`the capture buffer`) records the app's own `gex/series` and `candlestick` responses; no auth token is read or copied.
 3. POST `captured responses` to the receiver, as on Dec 9–11. Files land in `data/raw/`.

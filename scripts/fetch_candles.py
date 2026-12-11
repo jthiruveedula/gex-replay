@@ -3,6 +3,7 @@ import json, sys, time, urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
+from config import api_base
 
 ET = ZoneInfo("America/New_York")
 OUT = Path(__file__).resolve().parent.parent / "data" / "raw"
@@ -16,7 +17,7 @@ def ms(d, h=0):
 start, end = ms(START), ms(END) + 86_400_000
 bars, cursor = [], start
 while True:
-    url = (f"https://api.example.com/candles?symbol={SYMBOL}&interval_ms=60000"
+    url = (f"{api_base()}/candles?symbol={SYMBOL}&interval_ms=60000"
            f"&session=extended&start_ts={cursor}&end_ts={end}&limit=2000")
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=30) as r:
