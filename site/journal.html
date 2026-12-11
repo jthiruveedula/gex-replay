@@ -120,6 +120,15 @@ main{flex:1;min-height:0;position:relative}
 .lc h3 label{font-size:11px;font-weight:400;color:var(--mute);white-space:nowrap}
 .lc p{margin:0 0 5px;font-size:12px}
 .lc p b{font-size:10px;text-transform:uppercase;letter-spacing:.05em;margin-right:5px}
+.lc .dg{display:block;width:100%;height:auto;background:var(--bg);border-radius:6px;margin:2px 0 8px}
+.lc .dg .dl{font:600 8.5px var(--ui)}
+.lc .rule{font-size:13px;font-weight:600;line-height:1.35;border-left:3px solid var(--c);padding-left:8px}
+.lc .more{margin-top:6px;font-size:11.5px;color:var(--mute)}
+.lc .more summary{cursor:pointer;font-size:11px}
+.lc .more p{margin:5px 0 0}
+.lc .seen{font-size:11px;color:var(--mute);margin-top:8px}
+@media (prefers-reduced-motion:no-preference){.lc .dg .px{stroke-dasharray:600;stroke-dashoffset:600;animation:draw 1.6s ease-out forwards}.lc:hover .dg .px{animation:draw 1.2s ease-out}}
+@keyframes draw{from{stroke-dashoffset:600}to{stroke-dashoffset:0}}
 .ex{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .ex button{font-family:var(--mono);font-size:10.5px;padding:2px 6px}
 table{border-collapse:collapse;width:100%;max-width:980px;font-size:12px}
@@ -667,6 +676,48 @@ function buildVault(){
 }
 
 /* ---------- Path ---------- */
+/* Concept diagrams: schematic, 240x100, colours from CSS tokens */
+const DG=(()=>{
+  const v=n=>`var(--${n})`,M='var(--mute)';
+  const L=(y,c,lab,d)=>`<line x1="8" x2="232" y1="${y}" y2="${y}" stroke="${c}" stroke-width="1.3" ${d?'stroke-dasharray="4 3"':''} opacity=".85"/>`+(lab?`<text x="232" y="${y-3}" text-anchor="end" fill="${c}" class="dl">${lab}</text>`:'');
+  const P=(pts,c)=>`<polyline class="px" points="${pts}" fill="none" stroke="${c||'var(--text)'}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const B=(x,y,r,c,o)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" fill-opacity="${o||.28}" stroke="${c}" stroke-width="1.2"/>`;
+  const T=(x,y,s,c,a)=>`<text x="${x}" y="${y}" fill="${c||M}" class="dl" ${a?`text-anchor="${a}"`:''}>${s}</text>`;
+  const A=(x1,y1,x2,y2,c)=>{const a=Math.atan2(y2-y1,x2-x1),h=6,p=(t)=>`${x2-h*Math.cos(a+t)},${y2-h*Math.sin(a+t)}`;
+    return `<g class="ar"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="1.6"/><polygon points="${x2},${y2} ${p(.45)} ${p(-.45)}" fill="${c}"/></g>`;};
+  const R=(x,y,w,h,c,o)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" fill-opacity="${o||.1}" rx="3"/>`;
+  const OK=(x,y)=>`<path d="M${x-4} ${y} l3 3 l6 -7" stroke="${v('ok')}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  const NO=(x,y)=>`<path d="M${x-4} ${y-4} l8 8 M${x+4} ${y-4} l-8 8" stroke="${v('alert')}" stroke-width="2" stroke-linecap="round"/>`;
+  const S={
+    gex:R(6,8,110,84,v('pos'),.07)+R(124,8,110,84,v('neg'),.07)+T(61,22,'+ GEX · brakes',v('pos'),'middle')+T(179,22,'− GEX · accelerator',v('neg'),'middle')
+      +P('14,60 24,52 34,62 44,54 54,61 64,53 74,60 84,54 94,59 108,56',v('pos'))+P('130,80 142,74 150,78 162,62 170,66 184,44 194,48 210,30 228,26',v('neg')),
+    regime:L(30,v('pos'))+L(78,v('pos'))+P('12,54 30,34 46,70 64,36 82,74 100,40 116,56')+A(40,26,48,40,v('ok'))+A(76,84,84,70,v('ok'))+T(62,94,'+ fade edges',v('pos'),'middle')
+      +L(60,v('neg'),'',1)+P('128,74 146,66 160,70 176,52 196,40 216,22',v('neg'))+A(196,52,226,20,v('ok'))+T(186,94,'− follow',v('neg'),'middle'),
+    flip:R(8,8,224,44,v('pos'),.07)+R(8,52,224,40,v('neg'),.07)+L(52,v('king'),'flip',1)+T(14,20,'above: calm',v('pos'))+T(14,88,'below: fast',v('neg'))
+      +P('16,70 34,84 50,62 66,80 84,66 102,74 120,58 132,46 146,40 162,44 178,38 196,42 220,38')+OK(132,38),
+    walls:L(20,v('down'),'call wall')+L(82,v('neg'),'put wall')+P('12,52 30,26 46,46 62,24 80,60 100,78 118,56 136,80 156,48 176,24 196,40')+OK(62,14)+OK(100,92)+NO(150,10)+T(160,13,'stop beyond',v('alert')),
+    king:L(50,v('king'),'',1)+B(200,50,16,v('king'),.35)+T(200,54,'K',v('king'),'middle')+P('12,90 30,80 44,86 62,70 80,74 100,60 120,64 140,54 160,56 178,50')+A(120,86,176,58,v('king'))+P('14,12 32,20 46,16 62,30 84,26 104,38 126,36 150,46',M),
+    gatekeeper:L(24,v('king'))+B(214,24,14,v('king'),.35)+T(214,28,'K',v('king'),'middle')+L(56,v('neg'),'gate')+B(120,56,8,v('neg'))
+      +P('12,88 30,80 46,70 62,62 76,64 90,60 104,63 118,58 132,62 146,60 158,46 174,34 196,26')+T(96,78,'stall',M,'middle')+T(160,72,'break',v('ok'),'middle')+OK(158,40),
+    airpocket:L(16,v('pos'),'node')+L(84,v('pos'),'node')+R(8,20,224,60,v('neg'),.08)+T(120,52,'empty · fast',v('neg'),'middle')+P('20,14 34,18 48,14 60,24 72,52 82,76 92,82 108,80 122,84 140,80')+A(74,30,86,72,v('alert')),
+    lifecycle:L(50,M,'',1)+B(40,50,6,v('pos'),.25)+B(110,50,13,v('pos'),.4)+B(190,50,9,M,.15)+T(40,82,'fresh',v('pos'),'middle')+T(110,82,'growing',v('pos'),'middle')+T(190,82,'spent',M,'middle')
+      +A(56,50,90,50,M)+A(132,50,174,50,M),
+    taps:L(30,v('down'),'level')+P('12,80 30,34 46,64 70,32 90,62 112,32 132,56 152,31 170,50 186,26 200,14')
+      +T(30,24,'1',v('ok'),'middle')+T(70,24,'2',v('ok'),'middle')+T(112,24,'3',v('king'),'middle')+T(152,24,'4',v('alert'),'middle')+T(60,96,'1st–2nd touch best',M),
+    rolling:`<polyline points="8,30 60,30 60,42 112,42 112,56 164,56 164,70 232,70" fill="none" stroke="${v('down')}" stroke-width="1.5" stroke-dasharray="4 3"/>`+T(14,24,'call wall rolls down',v('down'))
+      +P('12,40 30,36 50,48 64,46 84,56 104,52 124,64 146,62 168,78 190,76 214,88')+A(150,90,214,96,v('ok')),
+    sign:L(50,M)+B(60,50,10,v('pos'),.35)+T(60,54,'+',v('pos'),'middle')+B(176,50,10,v('neg'),.35)+T(176,54,'−',v('neg'),'middle')+A(80,50,152,50,M)
+      +P('16,80 30,60 40,54 50,70 62,84',v('pos'))+P('140,80 156,60 170,48 184,30 200,18',v('neg'))+T(40,94,'floor',v('pos'),'middle')+T(184,94,'slices through',v('neg'),'middle'),
+    pdhpdl:L(46,M,'PDH',1)+P('12,80 32,70 52,56 72,50 90,34 106,28 122,40 136,46 150,40 170,26 196,16 222,10')+OK(136,56)+T(136,72,'retest holds',v('ok'),'middle'),
+    orb:R(8,30,66,40,v('king'),.12)+T(41,82,'first 15m',v('king'),'middle')+P('12,50 22,36 32,62 44,40 56,66 70,46 84,34 102,24 126,22 150,14')+A(80,32,140,14,v('ok'))+L(30,v('king'),'',1),
+    midpoint:L(14,v('pos'),'level')+L(86,v('pos'),'level')+R(8,36,224,28,v('alert'),.12)+T(120,54,'middle · no trade',v('alert'),'middle')+B(60,14,4,v('ok'),.9)+B(180,86,4,v('ok'),.9)+T(60,30,'act here',v('ok'),'middle')+T(180,78,'or here',v('ok'),'middle'),
+    charm:`<line x1="150" x2="150" y1="8" y2="92" stroke="${M}" stroke-dasharray="3 3"/>`+T(154,18,'15:00',M)+L(62,v('king'),'',1)+B(212,62,13,v('king'),.35)
+      +P('12,36 30,46 46,30 62,44 80,32 98,46 116,34 134,42 150,40 168,48 186,56 200,62'),
+    aplus:`<line x1="8" x2="160" y1="66" y2="66" stroke="${v('pos')}" stroke-width="1.3"/>`+T(14,62,'level',v('pos'))+P('12,24 34,40 54,46 72,58 86,66 98,58 116,44 140,34 160,28',M)+A(86,84,100,70,v('ok'))
+      +`<g>${[['Level',172,22],['Regime',172,46],['Trigger',172,70]].map(([s,x,y])=>`<rect x="${x}" y="${y-11}" width="58" height="16" rx="8" fill="var(--ok)" fill-opacity=".14" stroke="var(--ok)" stroke-width=".8"/>`+T(x+29,y,'✓ '+s,v('ok'),'middle')).join('')}</g>`,
+  };
+  return id=>S[id]?`<svg class="dg" viewBox="0 0 240 100" role="img" aria-label="diagram">${S[id]}</svg>`:'';
+})();
 function renderPath(){
   const learned=new Set(store.get('bf2.learned',[])),cons=DATA.concepts||[];
   const ex={};Object.entries(DATA.days).forEach(([day,d])=>(d.callouts||[]).forEach(c=>(ex[c.concept]=ex[c.concept]||[]).push({day,c})));
@@ -675,9 +726,10 @@ function renderPath(){
   $('pathPage').innerHTML=`<h2>Learning path</h2><div class="mut" id="pg"></div>`+Object.keys(lv).sort().map(L=>`<div class="act">${esc(ACT[L]||'Act '+L)}</div><div class="cards">`+lv[L].map(c=>{
     const list=(ex[c.id]||[]).sort((a,b)=>a.c.t-b.c.t);
     return `<div class="lc" id="lc-${esc(c.id)}" style="--c:${esc(c.color||'#8a90a2')}"><h3><span>${esc(c.title)}</span><label><input type="checkbox" data-id="${esc(c.id)}" ${learned.has(c.id)?'checked':''}> learned</label></h3>
-      <p><b style="color:${POS}">Picture</b>${esc(c.simple)}</p><p><b style="color:#22c55e">Rule</b>${esc(c.rule)}</p><p><b style="color:${ALERT}">Watch out</b>${esc(c.avoid)}</p>
-      <div class="mut" style="font-size:11px;margin-top:6px">Seen ${list.length}x in the data</div>
-      <div class="ex">${list.slice(0,8).map((e,i)=>`<button data-c="${esc(c.id)}" data-i="${i}">${e.day.slice(5)} ${fmtT(e.c.t)}</button>`).join('')}</div></div>`;}).join('')+'</div>').join('');
+      ${DG(c.id)}<div class="rule">${esc(c.rule)}</div>
+      <details class="more"><summary>Read more</summary><p><b style="color:${POS}">Picture</b>${esc(c.simple)}</p><p><b style="color:${ALERT}">Watch out</b>${esc(c.avoid)}</p></details>
+      <div class="seen">${list.length?'▶ Watch it live · '+list.length+'x':'Not seen yet'}</div>
+      <div class="ex">${list.slice(0,4).map((e,i)=>`<button data-c="${esc(c.id)}" data-i="${i}">${e.day.slice(5)} ${fmtT(e.c.t)}</button>`).join('')}</div></div>`;}).join('')+'</div>').join('');
   const prog=()=>{$('pg').textContent=`${cons.filter(c=>learned.has(c.id)).length} of ${cons.length} concepts learned`;};prog();
   $('pathPage').querySelectorAll('.ex button').forEach(b=>b.onclick=()=>{const l=(ex[b.dataset.c]||[]).sort((a,b)=>a.c.t-b.c.t)[+b.dataset.i];view('replay');if(KEY!==l.day)loadDay(l.day);jump(l.c);});
   $('pathPage').querySelectorAll('input[type=checkbox]').forEach(i=>i.onchange=()=>{i.checked?learned.add(i.dataset.id):learned.delete(i.dataset.id);store.set('bf2.learned',[...learned]);prog();});
