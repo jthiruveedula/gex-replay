@@ -34,7 +34,7 @@ by day type, badge `GEX` when the day has snapshots, dim "price only" otherwise.
   the replay cursor (no lookahead). Draw on a canvas overlay synced via
   `timeScale().timeToCoordinate` and `series.priceToCoordinate`; redraw on visible-range change/resize.
   Toggle button "Bubbles". Days without GEX: banner "No GEX captured for this day — price-only".
-- **Walls**: call wall / put wall step lines from snapshots (ignore `flip` when it is ≤ 100 — the feed
+- **Walls**: call wall / put wall step lines from snapshots (ignore `flip` when it is ≤ 100 — the source
   sends placeholder 50).
 - **Ladder rail**: the 5 levels at cursor time sorted by strike, bar length ∝ |gex|, sign color,
   spot marker, Δ arrow vs snapshot ~15 min earlier, king crown. Animate row changes (200ms).

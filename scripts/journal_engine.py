@@ -19,7 +19,7 @@ OUT = ROOT / "site" / "journal.json"
 C_POS, C_NEG, C_FLIP, C_WALL, C_PDH, C_PDL, C_NEU = "#22d3ee", "#d946ef", "#f59e0b", "#c084fc", "#4ade80", "#f87171", "#94a3b8"
 CAP = 25
 DEDUPE_S = 9 * 60
-FLIP_MIN = 100  # The feed sends a placeholder flip of 50 when it has none
+FLIP_MIN = 100  # The source sends a placeholder flip of 50 when it has none
 BOOT_N, BOOT_SEED, MIN_N = 1000, 7, 30
 TIER1_KINDS = {"KING_CHANGE", "NODE_SIGN_FLIP", "CALL_WALL_ROLL", "PUT_WALL_ROLL", "AIR_POCKET", "FLIP_CROSS_UP",
                "FLIP_CROSS_DOWN", "FLIP_MIGRATE", "NODE_SURGE", "NODE_FADE", "REGIME_SHIFT", "WALL_TEST_BREAK", "WALL_TEST_HOLD",

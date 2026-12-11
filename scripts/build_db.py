@@ -2,7 +2,7 @@
 
 Inputs (data/raw/):
   candles_1m_*.json          list of 1m bars {t,o,h,l,c,v,n,vw}
-  gex_capture*.json     {url: response_text} bundle saved from the browser
+  gex_capture*.json     {url: response_text} bundle of captured API responses
 Outputs:
   data/gex.sqlite
   site/data.json
@@ -13,6 +13,9 @@ from datetime import datetime, time as dtime
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config import ROUTES, raw_prefix  # noqa: E402
 
 ET = ZoneInfo("America/New_York")
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,9 +46,10 @@ def load_bundles():
     for p in sorted(RAW.glob("gex_capture*.json")):
         cap.update(json.loads(p.read_text()))
     # per-request files written by receiver.py (newer than the bundle, so they win)
-    for p in sorted(RAW.glob("gex_series_*.json")):
-        query = p.stem[len("gex_series_"):].rsplit("_", 1)[0]
-        cap["https://api.example.com/gex/series?" + query] = p.read_text()
+    pre = raw_prefix("gex_series")
+    for p in sorted(RAW.glob(pre + "*.json")):
+        query = p.stem[len(pre):].rsplit("_", 1)[0]
+        cap["local:" + ROUTES["gex_series"] + "?" + query] = p.read_text()
     return cap
 
 
@@ -60,17 +64,17 @@ def parse(cap):
         except Exception:
             continue
         path = urlparse(url).path
-        if path.endswith("/gex/series") and isinstance(j, dict) and j.get("snapshots"):
+        if path.endswith(ROUTES["gex_series"]) and isinstance(j, dict) and j.get("snapshots"):
             gex[j["date"]] = j
-        elif path.endswith("/candles/session") or (path.endswith("/candles") and q.get("limit") != "1"):
+        elif path.endswith(ROUTES["candles"] + "/session") or (path.endswith(ROUTES["candles"]) and q.get("limit") != "1"):
             for b in j.get("bars", []):
                 if None not in (b.get("o"), b.get("h"), b.get("l"), b.get("c")):
                     extra_bars[b["t"]] = b
-        elif path.endswith("/darkpool/levels"):
+        elif path.endswith(ROUTES["darkpool"]):
             darkpool = j.get("levels", [])
-        elif path.endswith("/levels/prior-day"):
+        elif path.endswith(ROUTES["prior_day"]):
             pdhl.append(j)
-        elif path.endswith("/flow/trades"):
+        elif path.endswith(ROUTES["flow"]):
             rows = j if isinstance(j, list) else j.get("trades") or j.get("data") or j.get("minutes") or []
             if q.get("summary") == "minute":
                 flow_minute += rows
@@ -117,7 +121,7 @@ def prior_day_levels(bars1):
 
 
 def estimate_flip(values, spot):
-    """the feed's gammaFlipEstimate is a placeholder (50). Estimate the flip from the top-5 nodes:
+    """The source flip estimate can be a placeholder (50). Estimate the flip from the top-5 nodes:
     sort by strike, find the sign changes between adjacent strikes, interpolate by |gex| and keep
     the crossing nearest spot. Rounded to 0.25 so the line does not jitter. None if all one sign."""
     pts = sorted((v["strike"], v["gex"]) for v in values if v.get("gex"))
